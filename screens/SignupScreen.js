@@ -9,10 +9,13 @@ import {
   Alert,
   StatusBar,
   Platform,
+  ActivityIndicator,
+  Image,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme';
+import { ENDPOINTS } from '../api';
 
 export default function SignupScreen({ navigation, onLogin }) {
   const insets = useSafeAreaInsets();
@@ -28,21 +31,84 @@ export default function SignupScreen({ navigation, onLogin }) {
   const [password, setPassword] = useState('');
   const [confirmPass, setConfirmPass] = useState('');
   const [showPass, setShowPass] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-  const handleSignUp = () => {
-    if (password && confirmPass && password !== confirmPass) {
+  const handleSignUp = async () => {
+    const cleanUsername = username.trim().toLowerCase();
+
+    if (!cleanUsername || !password) {
+      Alert.alert('Missing Info', 'Please enter a username and password.');
+      return;
+    }
+    if (password !== confirmPass) {
       Alert.alert('Password Mismatch', 'Please make sure your passwords match.');
       return;
     }
-    if (onLogin) {
-      onLogin({
-        username: fullName.trim() || username.trim() || 'juswa',
-        role: userType,
-        location: barangay.trim() || 'Cagayan de Oro',
+
+    setLoading(true);
+    try {
+      // 1. Create the new account on the backend
+      const regResponse = await fetch(ENDPOINTS.register, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: cleanUsername,
+          password: password,
+          role: userType,
+        }),
       });
+
+      const rawText = await regResponse.text();
+      let regData = {};
+      try {
+        regData = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        Alert.alert(
+          'Server Route Issue',
+          `Expected JSON from server (HTTP ${regResponse.status}). Please try again later.`
+        );
+        return;
+      }
+
+      if (!regResponse.ok) {
+        const firstError =
+          regData.username?.[0] ||
+          regData.password?.[0] ||
+          regData.detail ||
+          'Could not create account. Try a different username.';
+        Alert.alert('Sign Up Failed', firstError);
+        return;
+      }
+
+      const loginResponse = await fetch(ENDPOINTS.login, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: cleanUsername,
+          password: password,
+          device_type: Platform.OS === 'ios' ? 'mobile_ios' : 'mobile_android',
+        }),
+      });
+
+      const loginData = await loginResponse.json();
+
+      if (loginResponse.ok && onLogin) {
+        onLogin(loginData);
+        Alert.alert('Account Created', 'Welcome to SPADE!');
+        navigation.replace('MainTabs');
+      } else {
+        Alert.alert('Account Created', 'You can now log in with your new account.');
+        navigation.replace('Login');
+      }
+    } catch (error) {
+      console.error('Sign up error:', error);
+      Alert.alert(
+        'Connection Error',
+        'Could not reach the SPADE server. Please try again in a moment.'
+      );
+    } finally {
+      setLoading(false);
     }
-    Alert.alert('Account Created', 'Welcome to SPADE!');
-    navigation.replace('MainTabs');
   };
 
   return (
@@ -51,7 +117,11 @@ export default function SignupScreen({ navigation, onLogin }) {
       <View style={[styles.topBar, { height: statusBarHeight + 8 }]} />
       <ScrollView contentContainerStyle={styles.authContent}>
         <View style={styles.logoRow}>
-          <Ionicons name="leaf" size={26} color={COLORS.primaryGreen} />
+          <Image
+            source={require('../assets/logo.png')}
+            style={{ width: 32, height: 32, borderRadius: 6 }}
+            resizeMode="contain"
+          />
           <View style={{ marginLeft: 8 }}>
             <Text style={styles.logoTitle}>SPADE</Text>
             <Text style={styles.logoSub}>Cagayan de Oro</Text>
@@ -72,6 +142,7 @@ export default function SignupScreen({ navigation, onLogin }) {
             placeholderTextColor="#9E8C80"
             value={fullName}
             onChangeText={setFullName}
+            editable={!loading}
           />
         </View>
 
@@ -85,6 +156,7 @@ export default function SignupScreen({ navigation, onLogin }) {
             value={username}
             onChangeText={setUsername}
             autoCapitalize="none"
+            editable={!loading}
           />
         </View>
 
@@ -98,6 +170,7 @@ export default function SignupScreen({ navigation, onLogin }) {
             keyboardType="phone-pad"
             value={contact}
             onChangeText={setContact}
+            editable={!loading}
           />
         </View>
 
@@ -110,14 +183,18 @@ export default function SignupScreen({ navigation, onLogin }) {
             placeholderTextColor="#9E8C80"
             value={barangay}
             onChangeText={setBarangay}
+            editable={!loading}
           />
         </View>
 
         <Text style={styles.inputLabel}>USER TYPE (ROLE)</Text>
         <TouchableOpacity
           style={styles.inputBox}
+          disabled={loading}
           onPress={() =>
-            setUserType(userType === 'Farmer' ? 'Agricultural Technician' : 'Farmer')
+            setUserType(
+              userType === 'Farmer' ? 'Agricultural Technician' : 'Farmer'
+            )
           }
         >
           <Ionicons name="briefcase-outline" size={18} color={COLORS.textMuted} />
@@ -125,7 +202,11 @@ export default function SignupScreen({ navigation, onLogin }) {
           <Text style={{ fontSize: 10, color: COLORS.textMuted, marginRight: 4 }}>
             Tap to switch
           </Text>
-          <Ionicons name="swap-horizontal-outline" size={16} color={COLORS.textMuted} />
+          <Ionicons
+            name="swap-horizontal-outline"
+            size={16}
+            color={COLORS.textMuted}
+          />
         </TouchableOpacity>
 
         <Text style={styles.inputLabel}>PASSWORD</Text>
@@ -138,6 +219,7 @@ export default function SignupScreen({ navigation, onLogin }) {
             secureTextEntry={!showPass}
             value={password}
             onChangeText={setPassword}
+            editable={!loading}
           />
           <TouchableOpacity onPress={() => setShowPass(!showPass)}>
             <Ionicons
@@ -158,14 +240,31 @@ export default function SignupScreen({ navigation, onLogin }) {
             secureTextEntry={!showPass}
             value={confirmPass}
             onChangeText={setConfirmPass}
+            editable={!loading}
           />
         </View>
 
-        <TouchableOpacity style={styles.greenBtn} onPress={handleSignUp}>
-          <Text style={styles.greenBtnText}>Sign Up</Text>
+        <TouchableOpacity
+          style={[styles.greenBtn, loading && { opacity: 0.7 }]}
+          onPress={handleSignUp}
+          disabled={loading}
+        >
+          {loading ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <ActivityIndicator color="#FFF" size="small" />
+              <Text style={[styles.greenBtnText, { marginLeft: 8 }]}>
+                Creating Account...
+              </Text>
+            </View>
+          ) : (
+            <Text style={styles.greenBtnText}>Sign Up</Text>
+          )}
         </TouchableOpacity>
 
-        <TouchableOpacity onPress={() => navigation.navigate('Login')}>
+        <TouchableOpacity
+          onPress={() => navigation.navigate('Login')}
+          disabled={loading}
+        >
           <Text style={styles.footerLinkText}>
             Already have an account?{' '}
             <Text style={styles.signUpHighlight}>LOG IN</Text>

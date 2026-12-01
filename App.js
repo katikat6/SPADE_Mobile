@@ -6,8 +6,8 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from './theme';
+import { ENDPOINTS } from './api';
 
-// Import your screens from the screens/ folder
 import SplashScreen from './screens/SplashScreen';
 import LoginScreen from './screens/LoginScreen';
 import SignupScreen from './screens/SignupScreen';
@@ -18,58 +18,6 @@ import SettingsScreen from './screens/SettingsScreen';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
-
-// Initial Synchronized Fertilizer Test Records (Pure Sensor Data + ERD Metadata)
-const INITIAL_RECORDS = [
-  {
-    id: 'TR-101',
-    name: 'Vermicast Sample',
-    type: 'Vermicompost',
-    source: 'City Agriculture Office (CDO)',
-    date: 'Dec 15, 2025 • 9:42 AM',
-    ph: 6.8,
-    n: 180,
-    p: 140,
-    k: 160,
-    sync_status: 'Synced',
-  },
-  {
-    id: 'TR-102',
-    name: 'Compost (Batch 3)',
-    type: 'Decomposed Plant Matter',
-    source: 'Tablon Organic Farm',
-    date: 'Nov 28, 2025 • 2:15 PM',
-    ph: 4.1,
-    n: 45,
-    p: 80,
-    k: 30,
-    sync_status: 'Synced',
-  },
-  {
-    id: 'TR-103',
-    name: 'Animal Manure',
-    type: 'Composted Poultry Manure',
-    source: 'Bukidnon Partner Farm',
-    date: 'Nov 18, 2025 • 10:15 AM',
-    ph: 7.0,
-    n: 165,
-    p: 125,
-    k: 150,
-    sync_status: 'Synced',
-  },
-  {
-    id: 'TR-104',
-    name: 'Vermicast Sample',
-    type: 'Vermicompost',
-    source: 'Local Smallholder Batch',
-    date: 'Nov 02, 2025 • 4:20 PM',
-    ph: 4.5,
-    n: 60,
-    p: 75,
-    k: 50,
-    sync_status: 'Synced',
-  },
-];
 
 // CSV Export Utility
 const exportToCSV = async (recordsToExport, filename = 'SPADE_Test_Report.csv') => {
@@ -97,6 +45,7 @@ const exportToCSV = async (recordsToExport, filename = 'SPADE_Test_Report.csv') 
 function MainTabs({
   user,
   records,
+  isSynced,
   onDeleteRecord,
   onClearAll,
   lastSynced,
@@ -129,9 +78,9 @@ function MainTabs({
             {...props}
             user={user}
             records={records}
-            isSynced={true}
+            isSynced={isSynced}
             lastSynced={lastSynced}
-            onManualSync={onManualSync}
+            onManualSync={() => onManualSync(false)}
             onSelectRecord={onSelectRecord}
           />
         )}
@@ -171,7 +120,7 @@ function MainTabs({
             recordsCount={records.length}
             onClearAll={onClearAll}
             lastSynced={lastSynced}
-            onManualSync={onManualSync}
+            onManualSync={() => onManualSync(false)}
           />
         )}
       </Tab.Screen>
@@ -184,25 +133,169 @@ export default function App() {
     username: 'juswa',
     role: 'Farmer / Technician',
   });
-  const [records, setRecords] = useState(INITIAL_RECORDS);
-  const [lastSynced, setLastSynced] = useState('Today, 7:53 PM');
+  const [accessToken, setAccessToken] = useState(null);
+  const [refreshToken, setRefreshToken] = useState(null);
+  const [records, setRecords] = useState([]);
+  const [isSynced, setIsSynced] = useState(false);
+  const [lastSynced, setLastSynced] = useState('Not synced yet');
   const [selectedRecord, setSelectedRecord] = useState(null);
 
-  const handleDeleteRecord = (id) => {
-    setRecords((prev) => prev.filter((item) => item.id !== id));
+  const refreshAccessToken = async () => {
+    if (!refreshToken) return null;
+    try {
+      const res = await fetch(ENDPOINTS.refresh, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh: refreshToken }),
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      setAccessToken(data.access);
+      return data.access;
+    } catch {
+      return null;
+    }
+  };
+
+  // Fetches test records + fertilizer details and merges them together
+  const handleManualSync = async (silent = false, tokenOverride = null) => {
+    let token = tokenOverride || accessToken;
+    if (!token) {
+      if (!silent) {
+        Alert.alert('Login Required', 'Please log in first to sync records.');
+      }
+      return;
+    }
+
+    try {
+      const fetchBoth = async (activeToken) => {
+        const headers = { Authorization: `Bearer ${activeToken}` };
+        return Promise.all([
+          fetch(ENDPOINTS.testRecords, { headers }),
+          fetch(ENDPOINTS.fertilizers, { headers }),
+        ]);
+      };
+
+      let [recRes, fertRes] = await fetchBoth(token);
+
+      // If the login token expired, try renewing it once
+      if (recRes.status === 401 || fertRes.status === 401) {
+        const newToken = await refreshAccessToken();
+        if (newToken) {
+          token = newToken;
+          [recRes, fertRes] = await fetchBoth(token);
+        } else {
+          if (!silent) {
+            Alert.alert('Session Expired', 'Please log out and log back in.');
+          }
+          return;
+        }
+      }
+
+      if (!recRes.ok || !fertRes.ok) {
+        throw new Error(`Server error (${recRes.status} / ${fertRes.status})`);
+      }
+
+      const recJson = await recRes.json();
+      const fertJson = await fertRes.json();
+
+      // Supports both plain lists and paginated responses
+      const rawRecords = Array.isArray(recJson) ? recJson : recJson.results || [];
+      const rawFerts = Array.isArray(fertJson) ? fertJson : fertJson.results || [];
+
+      // Lookup table to match each fertilizer ID to its real name, type, and source
+      const fertMap = {};
+      rawFerts.forEach((f) => {
+        fertMap[f.fertilizer_id] = f;
+      });
+
+      const formattedRecords = rawRecords.map((record) => {
+        const fert = fertMap[record.fertilizer] || {};
+        return {
+          id: record.record_id,
+          name: fert.name || 'Organic Fertilizer',
+          type: fert.type || 'Organic Input',
+          source: fert.manufacturer_or_source || 'Cagayan de Oro',
+          date: record.timestamp
+            ? new Date(record.timestamp).toLocaleString('en-US', {
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+                hour: 'numeric',
+                minute: '2-digit',
+              })
+            : 'Recent',
+          ph: record.ph_level,
+          n: record.nitrogen_value,
+          p: record.phosphorus_value,
+          k: record.potassium_value,
+          sync_status: record.sync_status ? 'Synced (PostgreSQL)' : 'Pending',
+        };
+      });
+
+      setRecords(formattedRecords);
+      setIsSynced(true);
+      setLastSynced('Just now');
+
+      if (!silent) {
+        Alert.alert(
+          'Device Synced',
+          `Loaded ${formattedRecords.length} record(s) from the SPADE server.`
+        );
+      }
+    } catch (error) {
+      console.error('Sync error:', error);
+      setIsSynced(false);
+      if (!silent) {
+        Alert.alert(
+          'Sync Failed',
+          'Could not fetch records. Check your internet connection and try again.'
+        );
+      }
+    }
+  };
+
+  // Called right after LoginScreen succeeds
+  const handleLoginSuccess = (authData) => {
+    setUser({
+      id: authData.user_id,
+      username: authData.username || 'Farmer',
+      role: authData.role || 'Farmer / Technician',
+    });
+
+    if (authData.access) {
+      setAccessToken(authData.access);
+      setRefreshToken(authData.refresh || null);
+      handleManualSync(true, authData.access);
+    }
+  };
+
+  const handleDeleteRecord = async (id) => {
+    if (!accessToken) {
+      setRecords((prev) => prev.filter((item) => item.id !== id));
+      return;
+    }
+
+    try {
+      const response = await fetch(`${ENDPOINTS.testRecords}${id}/`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+
+      if (response.ok) {
+        setRecords((prev) => prev.filter((item) => item.id !== id));
+      } else {
+        Alert.alert('Delete Failed', 'Could not delete this record from the server.');
+      }
+    } catch (error) {
+      console.error('Delete error:', error);
+      Alert.alert('Connection Error', 'Could not reach the server to delete.');
+    }
   };
 
   const handleClearAll = () => {
     setRecords([]);
-  };
-
-  const handleManualSync = () => {
-    setRecords(INITIAL_RECORDS);
-    setLastSynced('Just now');
-    Alert.alert(
-      'Device Synced',
-      'Encrypted JSON payload retrieved from SPADE Cloud REST API.'
-    );
+    setIsSynced(false);
   };
 
   return (
@@ -216,10 +309,10 @@ export default function App() {
         >
           <Stack.Screen name="Splash" component={SplashScreen} />
           <Stack.Screen name="Login">
-            {(props) => <LoginScreen {...props} onLogin={setUser} />}
+            {(props) => <LoginScreen {...props} onLogin={handleLoginSuccess} />}
           </Stack.Screen>
           <Stack.Screen name="SignUp">
-            {(props) => <SignupScreen {...props} onLogin={setUser} />}
+            {(props) => <SignupScreen {...props} onLogin={handleLoginSuccess} />}
           </Stack.Screen>
           <Stack.Screen name="MainTabs">
             {(props) => (
@@ -227,6 +320,7 @@ export default function App() {
                 {...props}
                 user={user}
                 records={records}
+                isSynced={isSynced}
                 onDeleteRecord={handleDeleteRecord}
                 onClearAll={handleClearAll}
                 lastSynced={lastSynced}

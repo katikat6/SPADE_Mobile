@@ -7,8 +7,8 @@ import {
   StatusBar,
   Animated,
   Easing,
+  Image,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme';
 
 export default function SplashScreen({ navigation }) {
@@ -33,7 +33,7 @@ export default function SplashScreen({ navigation }) {
       }),
     ]).start();
 
-    // 2. Gentle pulse on the leaf circle
+    // 2. Gentle pulse on the logo badge
     Animated.loop(
       Animated.sequence([
         Animated.timing(pulseAnim, {
@@ -92,7 +92,11 @@ export default function SplashScreen({ navigation }) {
             { transform: [{ scale: pulseAnim }] },
           ]}
         >
-          <Ionicons name="leaf" size={52} color="#4CAF50" />
+          <Image
+            source={require('../assets/logo.png')}
+            style={styles.logoImage}
+            resizeMode="contain"
+          />
         </Animated.View>
 
         <Text style={styles.splashTitle}>SPADE</Text>
@@ -107,7 +111,7 @@ export default function SplashScreen({ navigation }) {
           style={[styles.splashProgressFill, { width: progressWidth }]}
         />
       </View>
-      <Text style={styles.loadingHint}>Initializing sensors & records...</Text>
+      <Text style={styles.loadingHint}>Initializing records...</Text>
     </TouchableOpacity>
   );
 }
@@ -120,13 +124,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   logoCircle: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
+    width: 92,
+    height: 92,
+    borderRadius: 46,
     backgroundColor: '#4E3225',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 8,
+    padding: 12,
+  },
+  logoImage: {
+    width: 60,
+    height: 60,
   },
   splashTitle: {
     color: '#FFF',

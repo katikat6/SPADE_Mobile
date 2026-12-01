@@ -9,6 +9,7 @@ import {
   Platform,
   StatusBar,
   Animated,
+  Image,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -73,8 +74,12 @@ export default function MainMenuScreen({
       <View style={[styles.headerBanner, { paddingTop: statusBarHeight + 12 }]}>
         <View style={styles.headerTopRow}>
           <View style={styles.logoRowSmall}>
-            <Ionicons name="leaf" size={20} color="#4CAF50" />
-            <Text style={styles.headerBrand}> SPADE</Text>
+            <Image
+              source={require('../assets/logo.png')}
+              style={styles.headerLogo}
+              resizeMode="contain"
+            />
+            <Text style={styles.headerBrand}>SPADE</Text>
           </View>
           <Text style={styles.roleTag}>{user?.role || 'Farmer / Technician'}</Text>
         </View>
@@ -100,7 +105,7 @@ export default function MainMenuScreen({
       </View>
 
       <ScrollView
-        contentContainerStyle={{ padding: 16 }}
+        contentContainerStyle={{ padding: 16, paddingBottom: 24 }}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
@@ -177,31 +182,6 @@ export default function MainMenuScreen({
               ))
             )}
           </View>
-
-          {/* Bottom Navigation Quick Cards */}
-          <View style={styles.quickCardsRow}>
-            <TouchableOpacity
-              style={styles.quickCard}
-              onPress={() => navigation.navigate('History')}
-            >
-              <Ionicons name="time-outline" size={26} color={COLORS.darkBrown} />
-              <Text style={styles.quickCardTitle}>History</Text>
-              <Text style={styles.quickCardSub}>View past test records</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.quickCard}
-              onPress={() => navigation.navigate('Settings')}
-            >
-              <Ionicons
-                name="options-outline"
-                size={26}
-                color={COLORS.darkBrown}
-              />
-              <Text style={styles.quickCardTitle}>Settings</Text>
-              <Text style={styles.quickCardSub}>Sync & device options</Text>
-            </TouchableOpacity>
-          </View>
         </Animated.View>
       </ScrollView>
     </View>
@@ -221,6 +201,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   logoRowSmall: { flexDirection: 'row', alignItems: 'center' },
+  headerLogo: { width: 24, height: 24, borderRadius: 5, marginRight: 6 },
   headerBrand: { color: '#FFF', fontWeight: 'bold', fontSize: 16 },
   roleTag: {
     color: '#D7C4B2',
@@ -316,24 +297,4 @@ const styles = StyleSheet.create({
     paddingVertical: 20,
     fontSize: 12,
   },
-  quickCardsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 16,
-  },
-  quickCard: {
-    width: '48%',
-    backgroundColor: COLORS.cardBg,
-    borderRadius: 12,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: COLORS.cardBorder,
-  },
-  quickCardTitle: {
-    fontWeight: 'bold',
-    fontSize: 14,
-    color: COLORS.textDark,
-    marginTop: 10,
-  },
-  quickCardSub: { fontSize: 11, color: COLORS.textMuted, marginTop: 2 },
 });

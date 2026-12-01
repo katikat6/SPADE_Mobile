@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   StyleSheet,
   Text,
@@ -30,17 +30,44 @@ export default function HistoryScreen({
   const [editMode, setEditMode] = useState(false);
   const [showChart, setShowChart] = useState(false);
 
-  const filteredRecords = records.filter((item) => {
-    const matchesTab =
-      filter === 'All' ||
-      item.name.toLowerCase().includes(filter.toLowerCase()) ||
-      (item.type && item.type.toLowerCase().includes(filter.toLowerCase()));
-    const matchesSearch =
-      item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (item.source &&
-        item.source.toLowerCase().includes(searchQuery.toLowerCase()));
-    return matchesTab && matchesSearch;
-  });
+  const categoryTabs = useMemo(() => {
+    const seen = new Set();
+    const typesInRecords = [];
+
+    (records || []).forEach((item) => {
+      const cleanType = (item.type || '').trim();
+      if (!cleanType) return;
+      const key = cleanType.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        typesInRecords.push(cleanType);
+      }
+    });
+
+    return ['All', ...typesInRecords];
+  }, [records]);
+
+  useEffect(() => {
+    if (!categoryTabs.includes(filter)) {
+      setFilter('All');
+    }
+  }, [categoryTabs, filter]);
+
+  const filteredRecords = useMemo(() => {
+    return (records || []).filter((item) => {
+      const itemType = (item.type || '').trim().toLowerCase();
+      const matchesTab = filter === 'All' || itemType === filter.toLowerCase();
+
+      const q = searchQuery.trim().toLowerCase();
+      const matchesSearch =
+        !q ||
+        (item.name || '').toLowerCase().includes(q) ||
+        (item.type || '').toLowerCase().includes(q) ||
+        (item.source || '').toLowerCase().includes(q);
+
+      return matchesTab && matchesSearch;
+    });
+  }, [records, filter, searchQuery]);
 
   return (
     <View style={styles.container}>
@@ -57,7 +84,7 @@ export default function HistoryScreen({
         >
           <Ionicons name="bar-chart-outline" size={14} color="#FFF" />
           <Text style={styles.chartToggleText}>
-            {showChart ? ' Hide Chart' : ' NPK Trends'}
+            {showChart ? ' Hide Chart' : ' Show Chart'}
           </Text>
         </TouchableOpacity>
       </View>
@@ -68,7 +95,7 @@ export default function HistoryScreen({
           <Ionicons name="search-outline" size={16} color={COLORS.textMuted} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search fertilizer name or source..."
+            placeholder="Search fertilizer name, type, or source..."
             placeholderTextColor="#9E8C80"
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -80,10 +107,13 @@ export default function HistoryScreen({
           )}
         </View>
 
-        {/* Fertilizer Category Filter Pills & Edit Button Row */}
         <View style={styles.filterBar}>
-          <View style={{ flexDirection: 'row' }}>
-            {['All', 'Vermicast', 'Compost', 'Manure'].map((tab) => (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={{ flex: 1, marginRight: 8 }}
+          >
+            {categoryTabs.map((tab) => (
               <TouchableOpacity
                 key={tab}
                 style={[
@@ -102,7 +132,7 @@ export default function HistoryScreen({
                 </Text>
               </TouchableOpacity>
             ))}
-          </View>
+          </ScrollView>
 
           <TouchableOpacity
             style={[
@@ -128,7 +158,6 @@ export default function HistoryScreen({
         </View>
 
         <ScrollView showsVerticalScrollIndicator={false}>
-          {/* Collapsible NPK Nutrient Trend Chart */}
           {showChart && filteredRecords.length > 0 && (
             <View style={styles.chartCard}>
               <Text style={styles.chartTitle}>

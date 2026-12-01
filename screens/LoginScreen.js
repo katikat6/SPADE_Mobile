@@ -8,10 +8,14 @@ import {
   ScrollView,
   StatusBar,
   Platform,
+  Alert,
+  ActivityIndicator,
+  Image,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme';
+import { ENDPOINTS } from '../api';
 
 export default function LoginScreen({ navigation, onLogin }) {
   const insets = useSafeAreaInsets();
@@ -22,17 +26,50 @@ export default function LoginScreen({ navigation, onLogin }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-  const handleLoginPress = () => {
-    const cleanName = username.trim() || 'juswa';
-    if (onLogin) {
-      onLogin({
-        username: cleanName,
-        role: 'Farmer / Technician',
-        device_type: 'Mobile (React Native)',
-      });
+  const handleLoginPress = async () => {
+    const cleanName = username.trim().toLowerCase();
+    if (!cleanName || !password) {
+      Alert.alert('Missing Info', 'Please enter both your username and password.');
+      return;
     }
-    navigation.replace('MainTabs');
+
+    setLoading(true);
+    try {
+      const response = await fetch(ENDPOINTS.login, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: cleanName,
+          password: password,
+          device_type: Platform.OS === 'ios' ? 'mobile_ios' : 'mobile_android',
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        Alert.alert(
+          'Login Failed',
+          data.detail || 'Wrong username or password. Please try again.'
+        );
+        return;
+      }
+
+      if (onLogin) {
+        onLogin(data);
+      }
+      navigation.replace('MainTabs');
+    } catch (error) {
+      console.error('Login error:', error);
+      Alert.alert(
+        'Connection Error',
+        'Could not reach the SPADE server. If the server was asleep, wait a few seconds and try again.'
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -42,7 +79,11 @@ export default function LoginScreen({ navigation, onLogin }) {
 
       <ScrollView contentContainerStyle={styles.authContent}>
         <View style={styles.logoRow}>
-          <Ionicons name="leaf" size={28} color={COLORS.primaryGreen} />
+          <Image
+            source={require('../assets/logo.png')}
+            style={{ width: 32, height: 32, borderRadius: 6 }}
+            resizeMode="contain"
+          />
           <View style={{ marginLeft: 8 }}>
             <Text style={styles.logoTitle}>SPADE</Text>
             <Text style={styles.logoSub}>Cagayan de Oro</Text>
@@ -64,6 +105,7 @@ export default function LoginScreen({ navigation, onLogin }) {
             value={username}
             onChangeText={setUsername}
             autoCapitalize="none"
+            editable={!loading}
           />
         </View>
 
@@ -77,6 +119,7 @@ export default function LoginScreen({ navigation, onLogin }) {
             secureTextEntry={!showPass}
             value={password}
             onChangeText={setPassword}
+            editable={!loading}
           />
           <TouchableOpacity onPress={() => setShowPass(!showPass)}>
             <Ionicons
@@ -87,11 +130,27 @@ export default function LoginScreen({ navigation, onLogin }) {
           </TouchableOpacity>
         </View>
 
-        <TouchableOpacity style={styles.greenBtn} onPress={handleLoginPress}>
-          <Text style={styles.greenBtnText}>Log In</Text>
+        <TouchableOpacity
+          style={[styles.greenBtn, loading && { opacity: 0.7 }]}
+          onPress={handleLoginPress}
+          disabled={loading}
+        >
+          {loading ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <ActivityIndicator color="#FFF" size="small" />
+              <Text style={[styles.greenBtnText, { marginLeft: 8 }]}>
+                Connecting...
+              </Text>
+            </View>
+          ) : (
+            <Text style={styles.greenBtnText}>Log In</Text>
+          )}
         </TouchableOpacity>
 
-        <TouchableOpacity onPress={() => navigation.navigate('SignUp')}>
+        <TouchableOpacity
+          onPress={() => navigation.navigate('SignUp')}
+          disabled={loading}
+        >
           <Text style={styles.footerLinkText}>
             Don't have an account?{' '}
             <Text style={styles.signUpHighlight}>SIGN UP</Text>
