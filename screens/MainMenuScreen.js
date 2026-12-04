@@ -31,7 +31,6 @@ export default function MainMenuScreen({
   );
   const [refreshing, setRefreshing] = useState(false);
 
-  // Subtle entrance animation for dashboard content
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(18)).current;
 
@@ -164,16 +163,19 @@ export default function MainMenuScreen({
                 >
                   <View style={styles.recordLeft}>
                     <View style={styles.dotIndicator} />
-                    <View>
+                    <View style={styles.recordTextCol}>
                       <Text style={styles.recordName}>{item.name}</Text>
                       <Text style={styles.recordDate}>{item.date}</Text>
                     </View>
                   </View>
 
-                  <View style={{ alignItems: 'flex-end' }}>
+                  <View style={styles.recordRight}>
                     <View style={styles.phPill}>
                       <Text style={styles.phPillText}>pH {item.ph}</Text>
                     </View>
+                    <Text style={styles.typeSubText}>
+                      {item.type || 'Organic'}
+                    </Text>
                     <Text style={styles.npkText}>
                       N:{item.n} P:{item.p} K:{item.k}
                     </Text>
@@ -269,7 +271,22 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#E5D5C5',
   },
-  recordLeft: { flexDirection: 'row', alignItems: 'center' },
+  recordLeft: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginRight: 10,
+  },
+  recordTextCol: {
+    flex: 1,
+    minWidth: 0,
+  },
+  recordRight: {
+    alignItems: 'flex-end',
+    flexShrink: 0,
+    maxWidth: '42%',
+  },
   dotIndicator: {
     width: 8,
     height: 8,
@@ -290,7 +307,18 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: COLORS.optimalText,
   },
-  npkText: { fontSize: 10, color: COLORS.textMuted, marginTop: 4 },
+  typeSubText: {
+    fontSize: 10,
+    color: COLORS.textMuted,
+    marginTop: 3,
+    textAlign: 'right',
+  },
+  npkText: {
+    fontSize: 10,
+    color: COLORS.textMuted,
+    marginTop: 2,
+    textAlign: 'right',
+  },
   emptyText: {
     textAlign: 'center',
     color: COLORS.textMuted,

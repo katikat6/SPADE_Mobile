@@ -44,7 +44,6 @@ export default function HistoryScreen({
     }
   };
 
-  // Build tabs only from fertilizer types actually present in synced test records
   const categoryTabs = useMemo(() => {
     const seen = new Set();
     const typesInRecords = [];
@@ -62,7 +61,6 @@ export default function HistoryScreen({
     return ['All', ...typesInRecords];
   }, [records]);
 
-  // Reset to 'All' if the active filter tab no longer has matching records
   useEffect(() => {
     if (!categoryTabs.includes(filter)) {
       setFilter('All');
@@ -263,7 +261,7 @@ export default function HistoryScreen({
                 <View style={styles.recordLeft}>
                   <View style={styles.dotIndicator} />
                   <View style={styles.recordTextCol}>
-                    <Text style={styles.recordName} numberOfLines={2}>
+                    <Text style={styles.recordName}>
                       {item.name}
                     </Text>
                     <Text style={styles.recordDate} numberOfLines={1}>

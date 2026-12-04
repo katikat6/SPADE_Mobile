@@ -87,9 +87,7 @@ export default function ResultScreen({
             },
           ]}
         >
-          {/* Stop clicks inside the card from closing the modal */}
           <Pressable>
-            {/* Pop-up Green Header */}
             <View style={styles.resultHeader}>
               <View style={styles.headerTopRow}>
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -110,7 +108,6 @@ export default function ResultScreen({
               contentContainerStyle={{ padding: 16 }}
               showsVerticalScrollIndicator={false}
             >
-              {/* NPK & pH 2x2 Grid with Animated Progress Bars */}
               <View style={styles.npkGrid}>
                 <View style={styles.npkBox}>
                   <Text style={styles.npkLabel}>NITROGEN (N) • ISE</Text>
@@ -173,7 +170,6 @@ export default function ResultScreen({
                 </View>
               </View>
 
-              {/* ERD Fertilizer & Sync Metadata Card */}
               <View style={styles.metaCard}>
                 <Text style={styles.metaHeader}>FERTILIZER & SYNC METADATA</Text>
                 <View style={styles.metaRow}>
@@ -200,7 +196,6 @@ export default function ResultScreen({
                 </View>
               </View>
 
-              {/* Bottom Action Buttons */}
               <View style={styles.actionRow}>
                 <TouchableOpacity
                   style={styles.csvBtn}

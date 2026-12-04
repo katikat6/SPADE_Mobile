@@ -18,7 +18,6 @@ export default function SplashScreen({ navigation }) {
   const progressAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    // 1. Fade in and spring up the logo and title
     Animated.parallel([
       Animated.timing(fadeAnim, {
         toValue: 1,
@@ -33,7 +32,6 @@ export default function SplashScreen({ navigation }) {
       }),
     ]).start();
 
-    // 2. Gentle pulse on the logo badge
     Animated.loop(
       Animated.sequence([
         Animated.timing(pulseAnim, {
@@ -51,7 +49,6 @@ export default function SplashScreen({ navigation }) {
       ])
     ).start();
 
-    // 3. Smoothly fill the loading bar over 2.4 seconds
     Animated.timing(progressAnim, {
       toValue: 1,
       duration: 2400,
@@ -105,7 +102,6 @@ export default function SplashScreen({ navigation }) {
         </Text>
       </Animated.View>
 
-      {/* Animated Progress Bar */}
       <View style={styles.splashProgressBg}>
         <Animated.View
           style={[styles.splashProgressFill, { width: progressWidth }]}
